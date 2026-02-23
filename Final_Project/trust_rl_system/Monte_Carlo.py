@@ -1,6 +1,5 @@
 import math, random
 from typing import List, Tuple
-# Reuse action constants and payoff matrix
 from GameSetup import COOPERATE, DEFECT, ABSTAIN, PAYOFFS
 
 class UCTNode:

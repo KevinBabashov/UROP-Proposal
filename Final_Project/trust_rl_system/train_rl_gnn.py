@@ -4,7 +4,6 @@ import torch
 import torch.nn.functional as F
 import torch.nn as nn
 
-# Simulate or load your training data
 def load_data():
     # Dummy data (replace this with your real data loading)
     x = torch.rand((5, 5))  # 5 nodes, 5 features

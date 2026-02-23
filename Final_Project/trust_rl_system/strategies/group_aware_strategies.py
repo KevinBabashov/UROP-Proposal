@@ -26,9 +26,7 @@ def cooperative_majority(history, opponent_history):
 
 all_strategies = [forgiving_majority, harsh_majority, tft_in_small_groups, nice_tft, skeptical_majority, cooperative_majority]
 
-# ----------------------------------------------------------------------
-# Export for tournament_runner.py
-# Each entry is (display_name, function) where function signature is (my_hist, opp_hist) -> action.
+
 def _display_name(fn):
     return fn.__name__.replace("_", " ").strip()
 

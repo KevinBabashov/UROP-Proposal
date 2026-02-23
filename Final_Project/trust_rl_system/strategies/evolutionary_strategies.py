@@ -49,9 +49,7 @@ def cautious_trend(history, opponent_history):
 
 all_strategies = [adaptive_majority, trend_follower, evolver, persistent_tft, revenge_seeker, flexible_grudger, cautious_trend]
 
-# ----------------------------------------------------------------------
-# Export for tournament_runner.py
-# Each entry is (display_name, function) where function signature is (my_hist, opp_hist) -> action.
+
 def _display_name(fn):
     return fn.__name__.replace("_", " ").strip()
 

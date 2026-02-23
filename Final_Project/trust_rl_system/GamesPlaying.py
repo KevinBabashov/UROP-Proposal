@@ -7,11 +7,8 @@ from typing import Callable, Dict, List, Tuple
 
 import numpy as np
 
-# -----------------------------
-# Path setup so local imports work
-# -----------------------------
-ROOT = os.path.dirname(os.path.abspath(__file__))              # .../trust_rl_system
-PARENT = os.path.dirname(ROOT)                                 # .../Final_Project (parent)
+ROOT = os.path.dirname(os.path.abspath(__file__))             
+PARENT = os.path.dirname(ROOT)                              
 
 for p in (ROOT, PARENT):
     if p not in sys.path:
@@ -20,9 +17,6 @@ for p in (ROOT, PARENT):
 from GameSetup import Agent, COOPERATE, DEFECT, ABSTAIN
 
 
-# -----------------------------
-# Strategy module importing
-# -----------------------------
 def _import_first(*candidates: str):
     last_err = None
     for name in candidates:
@@ -49,9 +43,6 @@ def import_strategy_module(basename: str):
     )
 
 
-# -----------------------------
-# Strategy discovery utilities
-# -----------------------------
 def _extract_strategy_list(mod) -> List[Tuple[str, Callable]]:
     """
     Returns list[(name, fn)] from a module.
@@ -130,9 +121,6 @@ def load_opponent_strategies() -> List[Tuple[str, Callable, str]]:
     return out
 
 
-# -----------------------------
-# Simple IPD match runner
-# -----------------------------
 def payoff(a: str, b: str) -> Tuple[int, int]:
     if a == ABSTAIN or b == ABSTAIN:
         return 0, 0
@@ -209,9 +197,6 @@ def run_match(a: Agent, b: Agent, rounds: int = 25, seed: int = 0) -> Tuple[int,
     return score_a, score_b
 
 
-# -----------------------------
-# Convenience constructors
-# -----------------------------
 def build_trust_agents() -> List[Agent]:
     return [
         Agent(name="PersonalTrust", trust_model=1),
@@ -236,10 +221,6 @@ def build_strategy_agents() -> List[Agent]:
     return agents
 
 
-
-# -----------------------------
-# Main: quick benchmark
-# -----------------------------
 def main():
     rounds = 25
     seeds = 5

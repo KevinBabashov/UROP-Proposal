@@ -7,8 +7,7 @@ COOPERATE = "C"
 DEFECT = "D"
 ABSTAIN = "A"
 
-# Standard IPD payoffs used in the paper:
-# R=3, T=5, S=0, P=-1
+
 PAYOFFS = {
     (COOPERATE, COOPERATE): (3, 3),
     (DEFECT, DEFECT): (-1, -1),
@@ -46,7 +45,6 @@ class Agent:
     ):
         self.name = name
 
-        # Strategy function signature: (history:list[str], opponent_history:list[str]) -> action
         self.strategy_fn = strategy_fn
         self.strategy = strategy_fn  # alias for older code
 

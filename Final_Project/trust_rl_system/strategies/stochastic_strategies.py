@@ -46,9 +46,7 @@ all_strategies = [
     stochastic_grudger, sometimes_cooperate, sometimes_defect
 ]
 
-# ----------------------------------------------------------------------
-# Export for tournament_runner.py
-# Each entry is (display_name, function) where function signature is (my_hist, opp_hist) -> action.
+
 def _display_name(fn):
     return fn.__name__.replace("_", " ").strip()
 

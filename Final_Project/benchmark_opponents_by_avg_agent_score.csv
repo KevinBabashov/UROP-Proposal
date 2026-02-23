@@ -1,0 +1,48 @@
+opponent,avg_agent_score_vs_opponent
+always cooperate,84.6
+generous tit for tat,72.8
+annoyed probe,72.8
+evolver,72.8
+cautious trend,72.8
+adaptive majority,72.2
+prober,71.8
+forgiving majority,71.0
+skeptical majority,71.0
+hard majority,70.0
+flexible grudger,70.0
+nice tft,70.0
+cooperative majority,70.0
+sneak attack,69.67999999999999
+fake forgiver,69.6
+tit for tat,69.0
+forgiver,69.0
+cooperative tft,69.0
+retaliator,69.0
+persistent tft,69.0
+snob,68.0
+slow tit for tat,68.0
+revenge seeker,66.0
+stochastic grudger,65.64
+noisy tft,64.03999999999999
+strategic probe,61.8
+grudger,61.4
+win stay lose shift,61.4
+grim trigger,61.4
+grudging tft,61.4
+trend follower,61.4
+sometimes cooperate,54.760000000000005
+deceitful grim,51.8
+anti tft,45.2
+suspicious tft,45.2
+suspicious probe,45.2
+detective,43.6
+soft majority,43.2
+harsh majority,43.2
+tft in small groups,43.2
+random tit for tat,43.08
+random agent,40.92
+manipulator,39.0
+sometimes defect,29.32
+double agent,28.6
+invasive probe,-7.8
+always defect,-19.2

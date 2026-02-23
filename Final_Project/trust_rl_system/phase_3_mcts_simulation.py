@@ -27,8 +27,6 @@ class StrategyOpponent:
         self.func = func
 
     def decide_action(self, opponent, shared_trust=None):
-        # opponent is expected to be an Agent-like object with per-opponent histories.
-        # We expose the same signature as Agent.decide_action to simplify pairing code.
         if shared_trust is None:
             shared_trust = {}
 

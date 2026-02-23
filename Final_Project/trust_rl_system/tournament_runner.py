@@ -1,5 +1,5 @@
 import matplotlib
-matplotlib.use("Agg")  # headless-safe; remove if you want interactive windows
+matplotlib.use("Agg") 
 import matplotlib.pyplot as plt
 from collections import defaultdict
 
@@ -15,11 +15,10 @@ import pandas as pd
 from GameSetup import Agent, COOPERATE, DEFECT, ABSTAIN
 from utility import welch_ttest, holm_bonferroni
 
+import itertools
+import numpy as np
+import pandas as pd
 
-# Import strategy modules robustly.
-# Supports either:
-#   - files in the same directory as this script, OR
-#   - files inside a ./strategies subdirectory.
 ROOT = os.path.dirname(os.path.abspath(__file__))
 STRAT_DIR = os.path.join(ROOT, "strategies")
 
@@ -274,31 +273,58 @@ def compute_metrics(
     return df
 
 
-def run_planned_welch_tests(scores: Dict[str, Dict[str, List[int]]], opponents: List[StrategyOpponent]) -> pd.DataFrame:
+def run_all_pairwise_welch_tests(
+    scores: Dict[str, Dict[str, List[int]]],
+    opponents: List[StrategyOpponent],
+    *,
+    agent_order: List[str] = None,   # optional: control row ordering
+) -> pd.DataFrame:
+    """
+    Computes Welch tests for all pairwise agent comparisons and applies Holm-Bonferroni
+    correction over the full family of tests. If there are 6 agents, yields 15 rows.
+    """
+
+    # Determine agent list from scores unless an explicit ordering is provided
+    agents = list(scores.keys())
+    if agent_order is not None:
+        agents = [a for a in agent_order if a in scores]
+    agents = [a for a in agents if a in scores]
+
+    # Build per-agent vector of per-opponent means (unit of analysis = opponent)
     per_agent = {}
-    for agent_name, per_opp in scores.items():
-        per_agent[agent_name] = np.array([np.mean(per_opp[o.name]) for o in opponents], dtype=float)
+    for agent_name in agents:
+        per_opp = scores[agent_name]
+        per_agent[agent_name] = np.array(
+            [np.mean(per_opp[o.name]) for o in opponents],
+            dtype=float
+        )
 
-    planned = {
-        "BayesianType_vs_TRAVOSLike": ("BayesianType", "TRAVOSLike"),
-        "BayesianType_vs_Adversarial": ("BayesianType", "Adversarial"),
-        "PersonalTrust_vs_TRAVOSLike": ("PersonalTrust", "TRAVOSLike"),
-    }
-
+    # All pairs
     results = []
     pvals = {}
-    for label, (a, b) in planned.items():
+    for a, b in itertools.combinations(agents, 2):
+        label = f"{a}_vs_{b}"
         t, p, dof = welch_ttest(per_agent[a], per_agent[b])
         pvals[label] = p
-        results.append({"comparison": label, "t": t, "p_uncorrected": p, "dof": dof})
+        results.append({
+            "comparison": label,
+            "t": t,
+            "p_uncorrected": p,
+            "dof": dof,
+        })
 
+    # Holm-Bonferroni across the whole family
     adj = holm_bonferroni(pvals)
     for r in results:
         r["p_holm_bonferroni"] = adj.get(r["comparison"], 1.0)
 
-    return pd.DataFrame(results)
+    df = pd.DataFrame(results)
 
-# --- ADD THESE FUNCTIONS (anywhere above main()) ---
+    # Optional: sort by corrected p-value then uncorrected p for readability
+    if not df.empty:
+        df = df.sort_values(["p_holm_bonferroni", "p_uncorrected"], ascending=[True, True]).reset_index(drop=True)
+
+    return df
 
 def _scores_to_matrix(scores, agents, opponents):
     """
@@ -404,7 +430,6 @@ def save_heatmap_agents_vs_groups(
     Group-averaged heatmap: rows = agents, cols = opponent groups.
     Much more readable for papers.
     """
-    # Build mapping opponent_name -> group
     opp_group = {o.name: o.group for o in opponents}
 
     # Collect per agent per group values
@@ -475,6 +500,124 @@ def save_heatmap_agents_vs_groups(
     plt.close(fig)
 
 
+def print_top_performers(scores, opponents, *, top_k=10):
+    """
+    Prints:
+      1) Top agents by overall mean score across opponents (seed-averaged per opponent).
+      2) Top benchmark opponents by average score they ALLOW agents to achieve
+         (higher = easier opponents, lower = harder opponents).
+      3) Top opponents per agent (who each agent performs best against).
+    """
+    opp_names = [o.name for o in opponents]
+    agent_names = list(scores.keys())
+
+    # Build agent x opponent matrix of seed-averaged means
+    M = np.full((len(agent_names), len(opp_names)), np.nan, dtype=float)
+    for i, a in enumerate(agent_names):
+        per_opp = scores[a]
+        for j, o in enumerate(opp_names):
+            v = per_opp.get(o, None)
+            if v is None:
+                continue
+            if isinstance(v, (list, tuple, np.ndarray)):
+                if len(v) == 0:
+                    continue
+                M[i, j] = float(np.mean(v))
+            else:
+                M[i, j] = float(v)
+
+   
+    agent_means = np.nanmean(M, axis=1)
+    df_agents = pd.DataFrame({"agent": agent_names, "mean_score": agent_means})
+    df_agents = df_agents.sort_values("mean_score", ascending=False, kind="mergesort").reset_index(drop=True)
+
+    print("\n=== Top agents overall (mean across opponents) ===")
+    print(df_agents.head(top_k).to_string(index=False))
+
+    
+    opp_means = np.nanmean(M, axis=0)
+    df_opps = pd.DataFrame({"opponent": opp_names, "avg_agent_score_vs_opponent": opp_means})
+    df_opps = df_opps.sort_values("avg_agent_score_vs_opponent", ascending=False, kind="mergesort").reset_index(drop=True)
+
+    print(f"\n=== Easiest benchmark opponents (top {top_k}, highest avg agent score) ===")
+    print(df_opps.head(top_k).to_string(index=False))
+
+    print(f"\n=== Hardest benchmark opponents (top {top_k}, lowest avg agent score) ===")
+    print(df_opps.tail(top_k).sort_values("avg_agent_score_vs_opponent", ascending=True).to_string(index=False))
+
+ 
+    print(f"\n=== Top {top_k} opponents per agent (best matchups) ===")
+    for i, a in enumerate(agent_names):
+        s = pd.Series(M[i, :], index=opp_names, dtype=float).dropna().sort_values(ascending=False)
+        top = s.head(top_k)
+        print(f"\n[{a}]")
+        for name, val in top.items():
+            print(f"  {name}: {val:.3f}")
+
+
+    df_agents.to_csv("top_agents_overall.csv", index=False)
+    df_opps.to_csv("benchmark_opponents_by_avg_agent_score.csv", index=False)
+    print("\nWrote top_agents_overall.csv and benchmark_opponents_by_avg_agent_score.csv")
+
+
+
+
+def compute_category_means_clean(
+    scores: dict,
+    opponents: list,
+    *,
+    category_order=("Deterministic", "Stochastic", "Probing", "Deceptive", "Evolutionary/group"),
+    # short labels used in column names
+    category_labels=None,
+    include_counts=True,
+    decimals=3,
+) -> pd.DataFrame:
+    """
+    Output columns (example):
+      det_mean, det_n, sto_mean, sto_n, prob_mean, prob_n, dec_mean, dec_n, evo_mean, evo_n
+    Means are: average over opponents in that category, after averaging over seeds per opponent.
+    """
+    if category_labels is None:
+        category_labels = {
+            "Deterministic": "det",
+            "Stochastic": "sto",
+            "Probing": "prob",
+            "Deceptive": "dec",
+            "Evolutionary/group": "evo",
+            "Other": "oth",
+        }
+
+    opp_to_cat = {o.name: o.group for o in opponents}
+
+    rows = []
+    for agent_name, per_opp in scores.items():
+        cat_vals = defaultdict(list)
+
+        for opp_name, seed_scores in per_opp.items():
+            cat = opp_to_cat.get(opp_name, "Other")
+            if isinstance(seed_scores, (list, tuple, np.ndarray)):
+                if len(seed_scores) == 0:
+                    continue
+                v = float(np.mean(seed_scores))
+            else:
+                v = float(seed_scores)
+            cat_vals[cat].append(v)
+
+        row = {"agent": agent_name}
+        for cat in category_order:
+            short = category_labels.get(cat, cat.lower().replace("/", "_").replace(" ", "_"))
+            vals = cat_vals.get(cat, [])
+            row[f"{short}_mean"] = round(float(np.mean(vals)), decimals) if len(vals) else float("nan")
+            if include_counts:
+                row[f"{short}_n"] = int(len(vals))
+        rows.append(row)
+
+    return pd.DataFrame(rows)
+
+
+def append_category_means_to_metrics(metrics_df: pd.DataFrame, cat_df: pd.DataFrame) -> pd.DataFrame:
+    # keeps metrics_df order, just adds the new columns
+    return metrics_df.merge(cat_df, on="agent", how="left")
 
 def main():
     rounds = 25
@@ -494,8 +637,22 @@ def main():
     agents = build_trust_agents(max_rounds=rounds)
     scores = run_benchmark(agents, opponents, rounds=rounds, seeds=seeds)
 
+    print_top_performers(scores, opponents, top_k=10)
+
     metrics_df = compute_metrics(scores, opponents)
-    tests_df = run_planned_welch_tests(scores, opponents)
+
+    cat_df = compute_category_means_clean(scores, opponents)
+
+    metrics_df = append_category_means_to_metrics(metrics_df, cat_df)
+    metrics_df.to_csv("metrics_summary.csv", index=False)
+
+    tests_df = run_all_pairwise_welch_tests(
+    scores,
+    opponents,
+    agent_order=[
+        "PersonalTrust", "TRAVOSLike", "Hearsay", "BayesianType", "Adversarial", "DefectiveAgent"
+    ],
+)
 
     print("\n=== Metrics (per-opponent seed-averaged) ===")
     print(metrics_df.to_string(index=False))
