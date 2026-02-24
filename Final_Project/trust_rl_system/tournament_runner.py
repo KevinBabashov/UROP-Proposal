@@ -619,6 +619,85 @@ def append_category_means_to_metrics(metrics_df: pd.DataFrame, cat_df: pd.DataFr
     # keeps metrics_df order, just adds the new columns
     return metrics_df.merge(cat_df, on="agent", how="left")
 
+
+def plot_avg_score_by_group(
+    scores: dict,
+    opponents: list,
+    *,
+    agent_names=("PersonalTrust", "TRAVOSLike", "Hearsay", "BayesianType", "Adversarial"),
+    group_order=("Deterministic", "Stochastic", "Probing", "Deceptive", "Evolutionary/group"),
+    out_png="avg_score_by_group.png",
+    out_pdf="avg_score_by_group.pdf",
+):
+    """
+    Grouped bar chart:
+      x-axis = opponent groups
+      bars = agents in agent_names
+      y = mean score (seed-averaged per opponent, then averaged across opponents in group)
+
+    This excludes DefectiveAgent and includes BayesianType.
+    """
+    from collections import defaultdict
+    import numpy as np
+    import matplotlib.pyplot as plt
+
+    # opponent -> group
+    opp_to_group = {o.name: o.group for o in opponents}
+
+    # compute mean-per-group per agent
+    group_means_by_agent = {}
+    groups_present = set()
+
+    for a in agent_names:
+        if a not in scores:
+            continue
+        per_opp = scores[a]
+        gvals = defaultdict(list)
+
+        for opp_name, seed_scores in per_opp.items():
+            g = opp_to_group.get(opp_name, "Other")
+            groups_present.add(g)
+
+            if isinstance(seed_scores, (list, tuple, np.ndarray)):
+                if len(seed_scores) == 0:
+                    continue
+                v = float(np.mean(seed_scores))
+            else:
+                v = float(seed_scores)
+            gvals[g].append(v)
+
+        group_means_by_agent[a] = {g: (float(np.mean(vs)) if vs else np.nan) for g, vs in gvals.items()}
+
+    # decide group order (use provided order, then any extras)
+    groups = [g for g in group_order if g in groups_present]
+    for g in sorted(groups_present):
+        if g not in groups:
+            groups.append(g)
+
+    agents_used = [a for a in agent_names if a in group_means_by_agent]
+
+    # build plot
+    x = np.arange(len(groups))
+    n = max(1, len(agents_used))
+    width = 0.8 / n
+
+    fig, ax = plt.subplots(figsize=(max(9, 1.6 * len(groups)), 4.5))
+
+    for i, a in enumerate(agents_used):
+        y = [group_means_by_agent[a].get(g, np.nan) for g in groups]
+        ax.bar(x + (i - (n - 1) / 2) * width, y, width, label=a)
+
+    ax.set_title("Average score by opponent group (bars = trust models)")
+    ax.set_ylabel("Average score")
+    ax.set_xticks(x)
+    ax.set_xticklabels(groups, rotation=25, ha="right")
+    ax.legend(loc="upper left", bbox_to_anchor=(1.02, 1.0), borderaxespad=0.0)
+
+    fig.tight_layout()
+    fig.savefig(out_png, dpi=300, bbox_inches="tight")
+    fig.savefig(out_pdf, bbox_inches="tight")
+    plt.close(fig)
+
 def main():
     rounds = 25
     seeds = 5
@@ -636,6 +715,15 @@ def main():
 
     agents = build_trust_agents(max_rounds=rounds)
     scores = run_benchmark(agents, opponents, rounds=rounds, seeds=seeds)
+
+    plot_avg_score_by_group(
+    scores,
+    opponents,
+    agent_names=("PersonalTrust", "TRAVOSLike", "Hearsay", "BayesianType", "Adversarial"),
+    out_png="avg_score_by_group.png",
+    out_pdf="avg_score_by_group.pdf",
+    )
+    print("Wrote avg_score_by_group.(png/pdf)")
 
     print_top_performers(scores, opponents, top_k=10)
 
@@ -682,6 +770,7 @@ def main():
         normalize_per_agent=False,   # set True if you want row-normalized comparison
     )
     print("Wrote heatmap_agents_vs_opponents.(png/pdf) and heatmap_agents_vs_groups.(png/pdf)")
+
 
 
 
