@@ -1,0 +1,4 @@
+action,equilibrium_probability,equilibrium_expected_payoff,best_response_to,payoff_vs_cooperate,payoff_vs_deceive,payoff_vs_abstain
+cooperate,0.3333333333333333,1.0,abstain,1.0,0.0,2.0
+deceive,0.3333333333333333,1.0,cooperate,2.0,1.0,0.0
+abstain,0.3333333333333333,1.0,deceive,0.0,2.0,1.0
